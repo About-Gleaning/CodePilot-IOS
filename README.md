@@ -16,16 +16,34 @@ Start the existing backend from the sibling `CodePilot` repository:
 
 ```bash
 cd /Users/duwen/workspace/github/code-liurui/CodePilot/backend
-uv run uvicorn codepilot.main:app --app-dir src --reload --host 127.0.0.1 --port 8000
+uv run uvicorn codepilot.main:app --app-dir src --reload --host 0.0.0.0 --port 8000
 ```
 
-The app defaults to:
+The app defaults to a simulator-friendly URL:
 
 ```text
 http://127.0.0.1:8000
 ```
 
-You can change the backend URL in the Settings tab.
+When running on a physical iPhone, `127.0.0.1` and `localhost` point to the iPhone itself, not the Mac. Keep the backend listening on `0.0.0.0`, then set the app's Settings tab to the Mac Wi-Fi address:
+
+```text
+http://<Mac Wi-Fi IP>:8000
+```
+
+Find the Mac Wi-Fi IP with:
+
+```bash
+ipconfig getifaddr en0
+```
+
+Before testing in the app, verify the same URL works from iPhone Safari:
+
+```text
+http://<Mac Wi-Fi IP>:8000/api/config
+```
+
+If Safari cannot load it, check that the iPhone and Mac are on the same Wi-Fi, the Wi-Fi does not isolate client devices, and macOS Firewall allows the Python/uvicorn backend to receive incoming connections.
 
 ## Build iOS Apps verification
 

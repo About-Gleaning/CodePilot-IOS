@@ -26,6 +26,7 @@ final class AppStore: ObservableObject {
   private var streamTask: Task<Void, Never>?
   private var lastSeq = 0
   private var currentSessionId: String?
+  private var isAwaitingSentSession = false
 
   init() {
     baseURLText = UserDefaults.standard.string(forKey: "CodePilotBaseURL") ?? "http://127.0.0.1:8000"
@@ -104,7 +105,7 @@ final class AppStore: ObservableObject {
       streamState = "正在连接"
       connectStream(afterSeq: 0)
     } catch {
-      errorMessage = readable(error)
+      errorMessage = readableConnectionError(error)
     }
   }
 
@@ -130,10 +131,13 @@ final class AppStore: ObservableObject {
     )
 
     do {
+      ensureStreamConnected()
+      prepareForSentSession()
       try await client.send(input)
       await refreshStatusAndSessions()
     } catch {
-      errorMessage = readable(error)
+      isAwaitingSentSession = false
+      errorMessage = readableConnectionError(error)
       prompt = content
     }
   }
@@ -146,13 +150,14 @@ final class AppStore: ObservableObject {
       try await client.stop()
       await refreshStatusAndSessions()
     } catch {
-      errorMessage = readable(error)
+      errorMessage = readableConnectionError(error)
     }
   }
 
   func newSession() {
     streamTask?.cancel()
     currentSessionId = nil
+    isAwaitingSentSession = false
     status = status.map {
       StatusResponse(
         workspaceId: $0.workspaceId,
@@ -184,6 +189,7 @@ final class AppStore: ObservableObject {
       let nextStatus = try await client.status()
       status = nextStatus
       currentSessionId = nextStatus.sessionId
+      isAwaitingSentSession = false
       messages = replay.messages
       events = []
       liveDelta = ""
@@ -194,12 +200,13 @@ final class AppStore: ObservableObject {
       connectStream(afterSeq: 0)
       await refreshStatusAndSessions()
     } catch {
-      errorMessage = readable(error)
+      errorMessage = readableConnectionError(error)
     }
   }
 
   func saveBaseURLAndReconnect() async {
     streamTask?.cancel()
+    isAwaitingSentSession = false
     baseURLText = normalizedBaseURLText
     lastSeq = 0
     await refreshAll()
@@ -214,12 +221,30 @@ final class AppStore: ObservableObject {
       async let nextSessions = client.sessions()
       let (statusResponse, sessionsResponse) = try await (nextStatus, nextSessions)
       status = statusResponse
-      currentSessionId = statusResponse.sessionId
+      if !isAwaitingSentSession {
+        currentSessionId = statusResponse.sessionId
+      }
       sessions = sessionsResponse.sessions
       applySelection(config: config, status: statusResponse)
     } catch {
-      errorMessage = readable(error)
+      errorMessage = readableConnectionError(error)
     }
+  }
+
+  private func ensureStreamConnected() {
+    if streamTask == nil {
+      streamState = "正在连接"
+      connectStream(afterSeq: lastSeq)
+    }
+  }
+
+  private func prepareForSentSession() {
+    isAwaitingSentSession = true
+    currentSessionId = nil
+    messages = []
+    events = []
+    liveDelta = ""
+    liveReasoningDelta = ""
   }
 
   private func connectStream(afterSeq: Int) {
@@ -254,7 +279,7 @@ final class AppStore: ObservableObject {
           await MainActor.run {
             if baseURLText == self.baseURLText {
               self.streamState = "SSE 重连中"
-              self.errorMessage = "SSE 连接断开，正在重连：\(self.readable(error))"
+              self.errorMessage = "SSE 连接断开，正在重连：\(self.readableConnectionError(error))"
             }
           }
         }
@@ -267,13 +292,20 @@ final class AppStore: ObservableObject {
 
   private func handle(_ event: StreamEvent) {
     let activeSessionId = currentSessionId
-    if let activeSessionId, let eventSessionId = event.sessionId, eventSessionId != activeSessionId {
-      return
-    }
-    if activeSessionId == nil {
-      guard event.eventType == "session_started", let eventSessionId = event.sessionId else {
+    if isAwaitingSentSession {
+      if let eventSessionId = event.sessionId {
+        currentSessionId = eventSessionId
+        isAwaitingSentSession = false
+      } else {
         return
       }
+    } else if let activeSessionId, let eventSessionId = event.sessionId, eventSessionId != activeSessionId {
+      return
+    } else if activeSessionId == nil {
+      guard let eventSessionId = event.sessionId else {
+        return
+      }
+      // 新会话首包可能不是 session_started，先绑定会话再处理当前事件，避免丢掉首条消息或首段流式输出。
       currentSessionId = eventSessionId
     }
 
@@ -382,6 +414,21 @@ final class AppStore: ObservableObject {
       return description
     }
     return error.localizedDescription
+  }
+
+  private func readableConnectionError(_ error: Error) -> String {
+    let message = readable(error)
+    guard usesLoopbackHost else {
+      return message
+    }
+    return "\(message)。如果正在真机上运行，127.0.0.1/localhost 指向手机本机，请在 Settings 中改用 Mac 的 Wi-Fi IP，例如 http://<Mac Wi-Fi IP>:8000。"
+  }
+
+  private var usesLoopbackHost: Bool {
+    guard let host = URL(string: normalizedBaseURLText)?.host?.lowercased() else {
+      return false
+    }
+    return host == "127.0.0.1" || host == "localhost" || host == "::1"
   }
 }
 
