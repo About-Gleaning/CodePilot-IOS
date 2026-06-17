@@ -24,8 +24,8 @@ struct CodePilotAPIClient {
     try await post("/api/session/load", body: ["session_id": JSONValue.string(sessionId)])
   }
 
-  func send(_ input: GatewayInput) async throws {
-    let _: EmptyResponse = try await post("/api/session/input", body: input)
+  func send(_ input: GatewayInput) async throws -> SessionInputResponse {
+    try await post("/api/session/input", body: input)
   }
 
   func stop() async throws {
@@ -38,7 +38,7 @@ struct CodePilotAPIClient {
       model: nil,
       metadata: [:]
     )
-    try await send(input)
+    let _: SessionInputResponse = try await send(input)
   }
 
   private func get<T: Decodable>(_ path: String) async throws -> T {

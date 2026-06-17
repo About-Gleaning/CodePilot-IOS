@@ -7,6 +7,31 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		831C4AD12FE2AA1B00E37208 /* CodePilotModels+Debug.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD02FE2AA1B00E37208 /* CodePilotModels+Debug.swift */; };
+		831C4ADA2FE2AA3600E37208 /* CursorBlink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD62FE2AA3600E37208 /* CursorBlink.swift */; };
+		831C4ADB2FE2AA3600E37208 /* AnimatedText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD32FE2AA3600E37208 /* AnimatedText.swift */; };
+		831C4ADC2FE2AA3600E37208 /* CollapsibleSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD52FE2AA3600E37208 /* CollapsibleSection.swift */; };
+		831C4ADD2FE2AA3600E37208 /* AgentTag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD22FE2AA3600E37208 /* AgentTag.swift */; };
+		831C4ADE2FE2AA3600E37208 /* StatusBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD82FE2AA3600E37208 /* StatusBadge.swift */; };
+		831C4ADF2FE2AA3600E37208 /* ShakeEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD72FE2AA3600E37208 /* ShakeEffect.swift */; };
+		831C4AE02FE2AA3600E37208 /* CodeBlockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AD42FE2AA3600E37208 /* CodeBlockView.swift */; };
+		831C4AE62FE2AA4700E37208 /* CDComponentStyles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AE22FE2AA4700E37208 /* CDComponentStyles.swift */; };
+		831C4AE72FE2AA4700E37208 /* CDColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AE12FE2AA4700E37208 /* CDColor.swift */; };
+		831C4AE82FE2AA4700E37208 /* CDSpacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AE42FE2AA4700E37208 /* CDSpacing.swift */; };
+		831C4AE92FE2AA4700E37208 /* CDFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AE32FE2AA4700E37208 /* CDFont.swift */; };
+		831C4AF32FE2AA7200E37208 /* MessageBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AF02FE2AA7200E37208 /* MessageBubble.swift */; };
+		831C4AF42FE2AA7200E37208 /* ChatConfigurationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AEC2FE2AA7200E37208 /* ChatConfigurationSheet.swift */; };
+		831C4AF52FE2AA7200E37208 /* ToolCallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AF12FE2AA7200E37208 /* ToolCallView.swift */; };
+		831C4AF62FE2AA7200E37208 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AEA2FE2AA7200E37208 /* ChatComposer.swift */; };
+		831C4AF72FE2AA7200E37208 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AED2FE2AA7200E37208 /* ChatView.swift */; };
+		831C4AF82FE2AA7200E37208 /* ChatConfigurationBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AEB2FE2AA7200E37208 /* ChatConfigurationBar.swift */; };
+		831C4AF92FE2AA7200E37208 /* LiveBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AEF2FE2AA7200E37208 /* LiveBubble.swift */; };
+		831C4AFA2FE2AA7200E37208 /* EmptyChatPlaceholder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4AEE2FE2AA7200E37208 /* EmptyChatPlaceholder.swift */; };
+		831C4B092FE2AAA200E37208 /* HistoryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4B022FE2AAA200E37208 /* HistoryCard.swift */; };
+		831C4B0A2FE2AAA200E37208 /* SettingsConnectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4B052FE2AAA200E37208 /* SettingsConnectionCard.swift */; };
+		831C4B0B2FE2AAA200E37208 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4B032FE2AAA200E37208 /* HistoryView.swift */; };
+		831C4B0C2FE2AAA200E37208 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4B062FE2AAA200E37208 /* SettingsView.swift */; };
+		831C4B0D2FE2AAA200E37208 /* SettingsWorkspaceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 831C4B072FE2AAA200E37208 /* SettingsWorkspaceCard.swift */; };
 		A10000000000000000000001 /* CodePilotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* CodePilotApp.swift */; };
 		A10000000000000000000002 /* AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* AppStore.swift */; };
 		A10000000000000000000003 /* CodePilotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* CodePilotModels.swift */; };
@@ -16,6 +41,31 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		831C4AD02FE2AA1B00E37208 /* CodePilotModels+Debug.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CodePilotModels+Debug.swift"; sourceTree = "<group>"; };
+		831C4AD22FE2AA3600E37208 /* AgentTag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentTag.swift; sourceTree = "<group>"; };
+		831C4AD32FE2AA3600E37208 /* AnimatedText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimatedText.swift; sourceTree = "<group>"; };
+		831C4AD42FE2AA3600E37208 /* CodeBlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeBlockView.swift; sourceTree = "<group>"; };
+		831C4AD52FE2AA3600E37208 /* CollapsibleSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollapsibleSection.swift; sourceTree = "<group>"; };
+		831C4AD62FE2AA3600E37208 /* CursorBlink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CursorBlink.swift; sourceTree = "<group>"; };
+		831C4AD72FE2AA3600E37208 /* ShakeEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShakeEffect.swift; sourceTree = "<group>"; };
+		831C4AD82FE2AA3600E37208 /* StatusBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBadge.swift; sourceTree = "<group>"; };
+		831C4AE12FE2AA4700E37208 /* CDColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CDColor.swift; sourceTree = "<group>"; };
+		831C4AE22FE2AA4700E37208 /* CDComponentStyles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CDComponentStyles.swift; sourceTree = "<group>"; };
+		831C4AE32FE2AA4700E37208 /* CDFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CDFont.swift; sourceTree = "<group>"; };
+		831C4AE42FE2AA4700E37208 /* CDSpacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CDSpacing.swift; sourceTree = "<group>"; };
+		831C4AEA2FE2AA7200E37208 /* ChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatComposer.swift; sourceTree = "<group>"; };
+		831C4AEB2FE2AA7200E37208 /* ChatConfigurationBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatConfigurationBar.swift; sourceTree = "<group>"; };
+		831C4AEC2FE2AA7200E37208 /* ChatConfigurationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatConfigurationSheet.swift; sourceTree = "<group>"; };
+		831C4AED2FE2AA7200E37208 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		831C4AEE2FE2AA7200E37208 /* EmptyChatPlaceholder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmptyChatPlaceholder.swift; sourceTree = "<group>"; };
+		831C4AEF2FE2AA7200E37208 /* LiveBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveBubble.swift; sourceTree = "<group>"; };
+		831C4AF02FE2AA7200E37208 /* MessageBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBubble.swift; sourceTree = "<group>"; };
+		831C4AF12FE2AA7200E37208 /* ToolCallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolCallView.swift; sourceTree = "<group>"; };
+		831C4B022FE2AAA200E37208 /* HistoryCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCard.swift; sourceTree = "<group>"; };
+		831C4B032FE2AAA200E37208 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		831C4B052FE2AAA200E37208 /* SettingsConnectionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsConnectionCard.swift; sourceTree = "<group>"; };
+		831C4B062FE2AAA200E37208 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		831C4B072FE2AAA200E37208 /* SettingsWorkspaceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWorkspaceCard.swift; sourceTree = "<group>"; };
 		A20000000000000000000001 /* CodePilotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodePilotApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* CodePilotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodePilotModels.swift; sourceTree = "<group>"; };
@@ -37,6 +87,65 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		831C4AD92FE2AA3600E37208 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				831C4AD22FE2AA3600E37208 /* AgentTag.swift */,
+				831C4AD32FE2AA3600E37208 /* AnimatedText.swift */,
+				831C4AD42FE2AA3600E37208 /* CodeBlockView.swift */,
+				831C4AD52FE2AA3600E37208 /* CollapsibleSection.swift */,
+				831C4AD62FE2AA3600E37208 /* CursorBlink.swift */,
+				831C4AD72FE2AA3600E37208 /* ShakeEffect.swift */,
+				831C4AD82FE2AA3600E37208 /* StatusBadge.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		831C4AE52FE2AA4700E37208 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				831C4AE12FE2AA4700E37208 /* CDColor.swift */,
+				831C4AE22FE2AA4700E37208 /* CDComponentStyles.swift */,
+				831C4AE32FE2AA4700E37208 /* CDFont.swift */,
+				831C4AE42FE2AA4700E37208 /* CDSpacing.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		831C4AF22FE2AA7200E37208 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				831C4AEA2FE2AA7200E37208 /* ChatComposer.swift */,
+				831C4AEB2FE2AA7200E37208 /* ChatConfigurationBar.swift */,
+				831C4AEC2FE2AA7200E37208 /* ChatConfigurationSheet.swift */,
+				831C4AED2FE2AA7200E37208 /* ChatView.swift */,
+				831C4AEE2FE2AA7200E37208 /* EmptyChatPlaceholder.swift */,
+				831C4AEF2FE2AA7200E37208 /* LiveBubble.swift */,
+				831C4AF02FE2AA7200E37208 /* MessageBubble.swift */,
+				831C4AF12FE2AA7200E37208 /* ToolCallView.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		831C4B042FE2AAA200E37208 /* History */ = {
+			isa = PBXGroup;
+			children = (
+				831C4B022FE2AAA200E37208 /* HistoryCard.swift */,
+				831C4B032FE2AAA200E37208 /* HistoryView.swift */,
+			);
+			path = History;
+			sourceTree = "<group>";
+		};
+		831C4B082FE2AAA200E37208 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				831C4B052FE2AAA200E37208 /* SettingsConnectionCard.swift */,
+				831C4B062FE2AAA200E37208 /* SettingsView.swift */,
+				831C4B072FE2AAA200E37208 /* SettingsWorkspaceCard.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
 		A40000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
@@ -48,6 +157,11 @@
 		A40000000000000000000002 /* CodePilot */ = {
 			isa = PBXGroup;
 			children = (
+				831C4B042FE2AAA200E37208 /* History */,
+				831C4B082FE2AAA200E37208 /* Settings */,
+				831C4AF22FE2AA7200E37208 /* Chat */,
+				831C4AE52FE2AA4700E37208 /* DesignSystem */,
+				831C4AD92FE2AA3600E37208 /* Components */,
 				A40000000000000000000003 /* App */,
 				A40000000000000000000004 /* Models */,
 				A40000000000000000000005 /* Networking */,
@@ -69,6 +183,7 @@
 		A40000000000000000000004 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				831C4AD02FE2AA1B00E37208 /* CodePilotModels+Debug.swift */,
 				A20000000000000000000003 /* CodePilotModels.swift */,
 			);
 			path = Models;
@@ -178,7 +293,35 @@
 				A10000000000000000000001 /* CodePilotApp.swift in Sources */,
 				A10000000000000000000002 /* AppStore.swift in Sources */,
 				A10000000000000000000003 /* CodePilotModels.swift in Sources */,
+				831C4AE62FE2AA4700E37208 /* CDComponentStyles.swift in Sources */,
+				831C4AE72FE2AA4700E37208 /* CDColor.swift in Sources */,
+				831C4AE82FE2AA4700E37208 /* CDSpacing.swift in Sources */,
+				831C4AE92FE2AA4700E37208 /* CDFont.swift in Sources */,
 				A10000000000000000000004 /* CodePilotAPIClient.swift in Sources */,
+				831C4ADA2FE2AA3600E37208 /* CursorBlink.swift in Sources */,
+				831C4ADB2FE2AA3600E37208 /* AnimatedText.swift in Sources */,
+				831C4ADC2FE2AA3600E37208 /* CollapsibleSection.swift in Sources */,
+				831C4ADD2FE2AA3600E37208 /* AgentTag.swift in Sources */,
+				831C4ADE2FE2AA3600E37208 /* StatusBadge.swift in Sources */,
+				831C4AF32FE2AA7200E37208 /* MessageBubble.swift in Sources */,
+				831C4AFF2FE2AA8C00E37208 /* EventDetailSheet.swift in Sources */,
+				831C4B002FE2AA8C00E37208 /* EventTimelineRow.swift in Sources */,
+				831C4B012FE2AA8C00E37208 /* EventsView.swift in Sources */,
+				831C4AF42FE2AA7200E37208 /* ChatConfigurationSheet.swift in Sources */,
+				831C4AF52FE2AA7200E37208 /* ToolCallView.swift in Sources */,
+				831C4AF62FE2AA7200E37208 /* ChatComposer.swift in Sources */,
+				831C4AF72FE2AA7200E37208 /* ChatView.swift in Sources */,
+				831C4AF82FE2AA7200E37208 /* ChatConfigurationBar.swift in Sources */,
+				831C4B092FE2AAA200E37208 /* HistoryCard.swift in Sources */,
+				831C4B0A2FE2AAA200E37208 /* SettingsConnectionCard.swift in Sources */,
+				831C4B0B2FE2AAA200E37208 /* HistoryView.swift in Sources */,
+				831C4B0C2FE2AAA200E37208 /* SettingsView.swift in Sources */,
+				831C4B0D2FE2AAA200E37208 /* SettingsWorkspaceCard.swift in Sources */,
+				831C4AF92FE2AA7200E37208 /* LiveBubble.swift in Sources */,
+				831C4AFA2FE2AA7200E37208 /* EmptyChatPlaceholder.swift in Sources */,
+				831C4ADF2FE2AA3600E37208 /* ShakeEffect.swift in Sources */,
+				831C4AE02FE2AA3600E37208 /* CodeBlockView.swift in Sources */,
+				831C4AD12FE2AA1B00E37208 /* CodePilotModels+Debug.swift in Sources */,
 				A10000000000000000000005 /* SSEClient.swift in Sources */,
 				A10000000000000000000006 /* ContentView.swift in Sources */,
 			);

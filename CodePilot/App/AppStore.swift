@@ -1,4 +1,7 @@
 import Foundation
+#if DEBUG
+import OSLog
+#endif
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -10,7 +13,6 @@ final class AppStore: ObservableObject {
   @Published var config: ConfigResponse?
   @Published var status: StatusResponse?
   @Published var messages: [MessageRecord] = []
-  @Published var events: [StreamEvent] = []
   @Published var sessions: [SessionSummary] = []
   @Published var liveDelta = ""
   @Published var liveReasoningDelta = ""
@@ -24,9 +26,16 @@ final class AppStore: ObservableObject {
   @Published var errorMessage: String?
 
   private var streamTask: Task<Void, Never>?
+  private var isStreamOpen = false
+  private var streamOpenWaiters: [UUID: CheckedContinuation<Void, Error>] = [:]
+  private var hasBootstrapped = false
+  private var pendingSSEDiagnosticTask: Task<Void, Never>?
   private var lastSeq = 0
   private var currentSessionId: String?
   private var isAwaitingSentSession = false
+#if DEBUG
+  private let logger = Logger(subsystem: "CodePilot", category: "AppStore")
+#endif
 
   init() {
     baseURLText = UserDefaults.standard.string(forKey: "CodePilotBaseURL") ?? "http://127.0.0.1:8000"
@@ -74,10 +83,15 @@ final class AppStore: ObservableObject {
   }
 
   func bootstrap() async {
-    await refreshAll()
+    guard !hasBootstrapped else {
+      debugLog("bootstrap skipped alreadyBootstrapped=true")
+      return
+    }
+    hasBootstrapped = true
+    await refreshAll(reason: "bootstrap")
   }
 
-  func refreshAll() async {
+  func refreshAll(reason: String = "manualRefresh") async {
     guard let client = makeClient() else {
       errorMessage = "后端地址无效"
       return
@@ -98,12 +112,11 @@ final class AppStore: ObservableObject {
       currentSessionId = nextStatus.sessionId
       applySelection(config: nextConfig, status: nextStatus)
       messages = nextStatus.sessionId == nil ? [] : nextReplay.messages
-      events = []
       liveDelta = ""
       liveReasoningDelta = ""
       errorMessage = nil
       streamState = "正在连接"
-      connectStream(afterSeq: 0)
+      connectStream(afterSeq: 0, reason: reason)
     } catch {
       errorMessage = readableConnectionError(error)
     }
@@ -114,6 +127,7 @@ final class AppStore: ObservableObject {
       return
     }
     let content = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    let isStartingNewSession = currentSessionId == nil
     prompt = ""
     errorMessage = nil
     var metadata: [String: JSONValue] = [:]
@@ -131,9 +145,22 @@ final class AppStore: ObservableObject {
     )
 
     do {
-      ensureStreamConnected()
-      prepareForSentSession()
-      try await client.send(input)
+      if isStartingNewSession {
+        prepareForSentSession()
+      }
+      // 发送前必须先有 SSE 队列在后端订阅，否则新会话的首批流式事件可能在 POST 返回前丢失。
+      try await ensureStreamConnected(reason: isStartingNewSession ? "sendNewSession" : "sendExistingSession")
+      let seqBeforeSend = lastSeq
+      debugLog(
+        "sendPrompt start new=\(isStartingNewSession) current=\(currentSessionId ?? "nil") lastSeq=\(lastSeq) messages=\(messages.count)"
+      )
+      let response = try await client.send(input)
+      debugLog("sendPrompt response session=\(response.session?.sessionId ?? "nil") awaiting=\(isAwaitingSentSession)")
+      if let nextSessionId = response.session?.sessionId {
+        currentSessionId = nextSessionId
+        isAwaitingSentSession = false
+      }
+      scheduleSSEDiagnostic(sessionId: response.session?.sessionId ?? currentSessionId, seqBeforeSend: seqBeforeSend)
       await refreshStatusAndSessions()
     } catch {
       isAwaitingSentSession = false
@@ -155,7 +182,6 @@ final class AppStore: ObservableObject {
   }
 
   func newSession() {
-    streamTask?.cancel()
     currentSessionId = nil
     isAwaitingSentSession = false
     status = status.map {
@@ -172,12 +198,10 @@ final class AppStore: ObservableObject {
       )
     }
     messages = []
-    events = []
     liveDelta = ""
     liveReasoningDelta = ""
-    lastSeq = 0
-    streamState = "正在连接"
-    connectStream(afterSeq: 0)
+    debugLog("newSession cleared ui lastSeq=\(lastSeq) streamTask=\(streamTask == nil ? "nil" : "active")")
+    streamState = streamTask == nil ? "等待发送" : streamState
   }
 
   func loadSession(_ sessionId: String) async {
@@ -190,14 +214,17 @@ final class AppStore: ObservableObject {
       status = nextStatus
       currentSessionId = nextStatus.sessionId
       isAwaitingSentSession = false
+      isStreamOpen = false
       messages = replay.messages
-      events = []
       liveDelta = ""
       liveReasoningDelta = ""
-      lastSeq = 0
+      let maxSeq = replay.records?.compactMap { record in
+        record.objectValue?["seq"]?.numberValue.map { Int($0) }
+      }.max() ?? 0
+      lastSeq = maxSeq
       applySelection(config: config, status: nextStatus)
       streamState = "正在连接"
-      connectStream(afterSeq: 0)
+      connectStream(afterSeq: maxSeq, reason: "loadSession")
       await refreshStatusAndSessions()
     } catch {
       errorMessage = readableConnectionError(error)
@@ -207,9 +234,10 @@ final class AppStore: ObservableObject {
   func saveBaseURLAndReconnect() async {
     streamTask?.cancel()
     isAwaitingSentSession = false
+    isStreamOpen = false
     baseURLText = normalizedBaseURLText
     lastSeq = 0
-    await refreshAll()
+    await refreshAll(reason: "baseURL")
   }
 
   private func refreshStatusAndSessions() async {
@@ -231,55 +259,82 @@ final class AppStore: ObservableObject {
     }
   }
 
-  private func ensureStreamConnected() {
+  private func ensureStreamConnected(reason: String) async throws {
     if streamTask == nil {
       streamState = "正在连接"
-      connectStream(afterSeq: lastSeq)
+      connectStream(afterSeq: lastSeq, reason: reason)
     }
+    try await waitForStreamOpen(timeout: .seconds(2))
   }
 
   private func prepareForSentSession() {
     isAwaitingSentSession = true
     currentSessionId = nil
     messages = []
-    events = []
     liveDelta = ""
     liveReasoningDelta = ""
+    // 保留已有 SSE 和 lastSeq：后端会在新 session_started 到达时把连接从旧会话切到新会话。
+    streamState = "等待新会话"
+    debugLog("prepareForSentSession lastSeq=\(lastSeq) streamTask=\(streamTask == nil ? "nil" : "active")")
   }
 
-  private func connectStream(afterSeq: Int) {
+  private func connectStream(afterSeq: Int, reason: String) {
     guard let url = URL(string: baseURLText) else {
       streamState = "后端地址无效"
       return
     }
+    debugLog(
+      "connectStream requested reason=\(reason) afterSeq=\(afterSeq) hadTask=\(streamTask == nil ? "false" : "true") current=\(currentSessionId ?? "nil") awaiting=\(isAwaitingSentSession) open=\(isStreamOpen)"
+    )
     streamTask?.cancel()
+    isStreamOpen = false
     streamTask = Task { [baseURLText] in
       var nextSeq = afterSeq
       while !Task.isCancelled {
         await MainActor.run {
           if baseURLText == self.baseURLText {
             self.streamState = "SSE 连接中"
-          }
-        }
-        let stream = SSEClient(baseURL: url).stream(afterSeq: nextSeq) {
-          await MainActor.run {
-            if baseURLText == self.baseURLText {
-              self.streamState = nextSeq == 0 ? "SSE 已连接" : "SSE 已重连 #\(nextSeq)"
-            }
+            self.debugLog("connectStream connecting reason=\(reason) afterSeq=\(nextSeq) baseURL=\(baseURLText)")
           }
         }
         do {
-          for try await event in stream {
-            await MainActor.run {
-              handle(event)
-              nextSeq = lastSeq
+          try await SSEClient(baseURL: url).read(
+            afterSeq: nextSeq,
+            onOpen: {
+              await MainActor.run {
+                if baseURLText == self.baseURLText {
+                  self.streamState = nextSeq == 0 ? "SSE 已连接" : "SSE 已重连 #\(nextSeq)"
+                  self.markStreamOpen()
+                  self.debugLog("connectStream opened reason=\(reason) afterSeq=\(nextSeq)")
+                }
+              }
+            },
+            onEvent: { event in
+              await MainActor.run {
+                handle(event)
+                nextSeq = lastSeq
+              }
+            }
+          )
+          await MainActor.run {
+            if baseURLText == self.baseURLText {
+              self.isStreamOpen = false
+              self.streamState = "SSE 重连中"
+              self.debugLog("connectStream ended reason=\(reason) nextSeq=\(nextSeq)")
             }
           }
         } catch {
           await MainActor.run {
             if baseURLText == self.baseURLText {
-              self.streamState = "SSE 重连中"
-              self.errorMessage = "SSE 连接断开，正在重连：\(self.readableConnectionError(error))"
+              self.isStreamOpen = false
+              if Task.isCancelled || (error as NSError).code == NSURLErrorCancelled {
+                self.streamState = "SSE 已关闭"
+                self.debugLog("connectStream cancelled reason=\(reason) nextSeq=\(nextSeq)")
+              } else {
+                self.streamState = "SSE 重连中"
+                self.errorMessage = "SSE 连接断开，正在重连：\(self.readableConnectionError(error))"
+                self.debugLog("connectStream error reason=\(reason) nextSeq=\(nextSeq) error=\(self.readableConnectionError(error))")
+              }
             }
           }
         }
@@ -292,47 +347,61 @@ final class AppStore: ObservableObject {
 
   private func handle(_ event: StreamEvent) {
     let activeSessionId = currentSessionId
+    debugLog(
+      "event received seq=\(event.seq) type=\(event.eventType) eventSession=\(event.sessionId ?? "nil") current=\(activeSessionId ?? "nil") awaiting=\(isAwaitingSentSession)"
+    )
     if isAwaitingSentSession {
+      guard event.eventType == "session_started" else {
+        debugLog("event filtered awaiting-new-session type=\(event.eventType) seq=\(event.seq)")
+        return
+      }
       if let eventSessionId = event.sessionId {
         currentSessionId = eventSessionId
         isAwaitingSentSession = false
+        debugLog("event bound new session=\(eventSessionId) seq=\(event.seq)")
       } else {
+        debugLog("event filtered missing-session type=\(event.eventType) seq=\(event.seq)")
         return
       }
     } else if let activeSessionId, let eventSessionId = event.sessionId, eventSessionId != activeSessionId {
+      debugLog("event filtered session-mismatch current=\(activeSessionId) event=\(eventSessionId) seq=\(event.seq)")
       return
     } else if activeSessionId == nil {
-      guard let eventSessionId = event.sessionId else {
+      guard event.eventType == "session_started", let eventSessionId = event.sessionId else {
+        debugLog("event filtered unbound type=\(event.eventType) seq=\(event.seq)")
         return
       }
-      // 新会话首包可能不是 session_started，先绑定会话再处理当前事件，避免丢掉首条消息或首段流式输出。
+      // 与 Web 保持一致：只有 session_started 可以在空会话状态下建立新绑定，避免旧会话重放事件误绑定。
       currentSessionId = eventSessionId
+      debugLog("event bound session=\(eventSessionId) seq=\(event.seq)")
     }
 
     lastSeq = max(lastSeq, event.seq)
-    if keyEventTypes.contains(event.eventType) {
-      events.append(event)
-      if events.count > 200 {
-        events.removeFirst(events.count - 200)
-      }
-    }
 
     switch event.eventType {
     case "llm_delta":
       liveDelta += event.data["text"]?.stringValue ?? ""
+      debugLog("llm_delta applied liveDeltaCount=\(liveDelta.count)")
     case "llm_reasoning_delta":
       liveReasoningDelta += event.data["text"]?.stringValue ?? ""
+      debugLog("llm_reasoning_delta applied liveReasoningCount=\(liveReasoningDelta.count)")
     case "user_message_created":
       if let message = decodeMessage(from: event.data["message"]) {
         upsert(message)
+        debugLog("user_message_created applied messages=\(messages.count)")
+      } else {
+        debugLog("user_message_created decode failed seq=\(event.seq)")
       }
     case "assistant_message_completed":
       if let message = decodeMessage(from: event.data["message"]) {
         liveDelta = ""
         liveReasoningDelta = ""
         upsert(message)
+        debugLog("assistant_message_completed applied messages=\(messages.count)")
+      } else {
+        debugLog("assistant_message_completed decode failed seq=\(event.seq)")
       }
-    case "session_started", "session_title_updated", "session_status_changed", "session_finished", "session_failed":
+    case "session_started", "session_title_updated", "session_status_changed", "session_finished", "session_failed", "loop_finished":
       Task { await refreshStatusAndSessions() }
     default:
       break
@@ -352,6 +421,73 @@ final class AppStore: ObservableObject {
     } else {
       messages.append(message)
     }
+  }
+
+  private func scheduleSSEDiagnostic(sessionId: String?, seqBeforeSend: Int) {
+    pendingSSEDiagnosticTask?.cancel()
+    pendingSSEDiagnosticTask = Task { [sessionId, seqBeforeSend] in
+      try? await Task.sleep(for: .seconds(3))
+      await MainActor.run {
+        if Task.isCancelled {
+          return
+        }
+        if self.lastSeq == seqBeforeSend {
+          self.debugLog(
+            "SSE no event after send session=\(sessionId ?? "nil") lastSeqBefore=\(seqBeforeSend) lastSeqNow=\(self.lastSeq) streamOpen=\(self.isStreamOpen) status=\(self.status?.status ?? "nil") messages=\(self.messages.count) current=\(self.currentSessionId ?? "nil") awaiting=\(self.isAwaitingSentSession)"
+          )
+        } else {
+          self.debugLog(
+            "SSE event observed after send session=\(sessionId ?? "nil") lastSeqBefore=\(seqBeforeSend) lastSeqNow=\(self.lastSeq) messages=\(self.messages.count)"
+          )
+        }
+      }
+    }
+  }
+
+  private func waitForStreamOpen(timeout: Duration) async throws {
+    if isStreamOpen {
+      return
+    }
+    let waiterId = UUID()
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        if isStreamOpen {
+          continuation.resume()
+          return
+        }
+        streamOpenWaiters[waiterId] = continuation
+        Task {
+          try? await Task.sleep(for: timeout)
+          await MainActor.run {
+            if let continuation = self.streamOpenWaiters.removeValue(forKey: waiterId) {
+              self.debugLog("stream ready timeout")
+              continuation.resume(throwing: StreamReadyError.timeout)
+            }
+          }
+        }
+      }
+    } onCancel: {
+      Task { @MainActor in
+        if let continuation = self.streamOpenWaiters.removeValue(forKey: waiterId) {
+          continuation.resume(throwing: CancellationError())
+        }
+      }
+    }
+  }
+
+  private func markStreamOpen() {
+    isStreamOpen = true
+    let waiters = streamOpenWaiters
+    streamOpenWaiters.removeAll()
+    for continuation in waiters.values {
+      continuation.resume()
+    }
+  }
+
+  private func debugLog(_ message: String) {
+#if DEBUG
+    logger.debug("\(message, privacy: .public)")
+#endif
   }
 
   private func applySelection(config: ConfigResponse?, status: StatusResponse?) {
@@ -432,21 +568,10 @@ final class AppStore: ObservableObject {
   }
 }
 
-private let keyEventTypes: Set<String> = [
-  "session_started",
-  "session_title_updated",
-  "session_status_changed",
-  "session_finished",
-  "session_failed",
-  "user_message_created",
-  "assistant_message_completed",
-  "tool_call_started",
-  "tool_call_finished",
-  "tool_call_failed",
-  "context_compacted",
-  "human_approval_required",
-  "human_approval_resolved",
-  "human_question_required",
-  "human_question_resolved",
-  "error",
-]
+private enum StreamReadyError: LocalizedError {
+  case timeout
+
+  var errorDescription: String? {
+    "SSE 连接超时，未发送任务"
+  }
+}

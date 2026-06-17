@@ -82,6 +82,19 @@ struct SessionsResponse: Decodable {
   let sessions: [SessionSummary]
 }
 
+struct SessionInputResponse: Decodable {
+  let ok: Bool
+  let session: SessionInputSession?
+}
+
+struct SessionInputSession: Decodable {
+  let sessionId: String
+
+  enum CodingKeys: String, CodingKey {
+    case sessionId = "session_id"
+  }
+}
+
 struct SessionSummary: Decodable, Identifiable {
   let sessionId: String
   let title: String?
@@ -269,6 +282,11 @@ enum JSONValue: Codable, Equatable, Hashable {
 
   var objectValue: [String: JSONValue]? {
     if case .object(let value) = self { return value }
+    return nil
+  }
+
+  var numberValue: Double? {
+    if case .number(let value) = self { return value }
     return nil
   }
 
