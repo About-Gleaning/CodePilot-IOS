@@ -1,32 +1,90 @@
 import SwiftUI
 
-// MARK: - 设置页面（重构版）
+// MARK: - 设置页面
 
-/// 分组卡片式设置页面，替代原来的 `Form`。
-/// 两张卡片：
-/// - Connection：后端 URL + 连接状态
-/// - Workspace：会话状态 + 工作区路径
 struct SettingsView: View {
   @EnvironmentObject private var store: AppStore
 
+  @State private var isSavingBaseURL = false
+
+  private var connectionStatus: CDConnectionStatus {
+    CDConnectionStatus(statusString: store.status?.status)
+  }
+
   var body: some View {
     NavigationStack {
-      ScrollView {
-        VStack(spacing: CDSpacing.xl) {
-          SettingsConnectionCard()
-          SettingsWorkspaceCard()
+      Form {
+        Section {
+          TextField("后端地址", text: $store.baseURLText)
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+
+          Button {
+            isSavingBaseURL = true
+            Task {
+              await store.saveBaseURLAndReconnect()
+              isSavingBaseURL = false
+            }
+          } label: {
+            HStack {
+              Text("保存并重连")
+              Spacer()
+              if isSavingBaseURL {
+                ProgressView()
+                  .controlSize(.small)
+              }
+            }
+          }
+          .disabled(isSavingBaseURL)
+
+          HStack {
+            StatusDot(status: connectionStatus)
+            Text("连接状态")
+            Spacer()
+            Text(connectionStatus.displayText)
+              .foregroundStyle(connectionStatus.color)
+          }
+        } header: {
+          Text("连接")
+        } footer: {
+          Text("真机调试时不要使用 127.0.0.1 或 localhost，请填写 Mac 的 Wi-Fi IP。")
         }
-        .padding(.horizontal, CDSpacing.lg)
-        .padding(.vertical, CDSpacing.lg)
+
+        if let error = store.errorMessage {
+          Section {
+            ErrorStateBanner(message: error) {
+              store.errorMessage = nil
+            }
+          }
+        }
+
+        Section {
+          Toggle(isOn: $store.showsReasoningContent) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("显示推理内容")
+              Text("控制对话中的 Thinking 和实时推理内容是否可见。")
+                .font(.caption)
+                .foregroundStyle(Color.cdTextSecondary)
+            }
+          }
+        } header: {
+          Text("显示")
+        }
+
+        Section {
+          InfoRowView(icon: "circle.dashed", title: "会话状态", value: store.status?.status ?? "—", valueColor: connectionStatus.color)
+          InfoRowView(icon: "folder", title: "工作区", value: store.config?.workspacePath ?? "—")
+          InfoRowView(icon: "house", title: "主目录", value: store.config?.codepilotHome ?? "—")
+          InfoRowView(icon: "dot.radiowaves.left.and.right", title: "流状态", value: store.streamState)
+        } header: {
+          Text("工作区")
+        }
       }
-      .background(Color.cdBackground)
-      .navigationTitle("Settings")
-      .navigationBarTitleDisplayMode(.large)
+      .navigationTitle("设置")
     }
   }
 }
-
-// MARK: - 预览
 
 #if DEBUG
 struct SettingsViewNewPreview: View {
@@ -58,8 +116,7 @@ struct SettingsViewNewPreview: View {
   }
 }
 
-#Preview("Settings View") {
+#Preview("设置") {
   SettingsViewNewPreview()
-    .preferredColorScheme(.dark)
 }
 #endif

@@ -1,44 +1,25 @@
 import SwiftUI
 
-// MARK: - 聊天主视图（重构版）
-
-/// 重构后的聊天页面，采用 Neon Noir 设计语言。
-///
-/// 布局结构（从上到下）：
-/// ```
-/// NavigationBar: "CodePilot" | [+] [↻]
-/// ChatConfigurationBar — 紧凑配置条（点击弹出配置弹窗）
-/// ─────────────────────────────
-/// 消息列表（ScrollView + LazyVStack）
-/// ─────────────────────────────
-/// ChatComposer — 输入区域（固定在底部）
-/// ```
 struct ChatView: View {
   @EnvironmentObject private var store: AppStore
   @FocusState private var promptFocused: Bool
-  @State private var errorShakeCount: Int = 0
+  @State private var showsNewSessionConfirmation = false
 
   var body: some View {
     NavigationStack {
       VStack(spacing: 0) {
-        // 配置条
         ChatConfigurationBar()
 
-        // 错误消息条（带抖动动画）
         if let error = store.errorMessage {
-          errorBanner(error)
-            .shakeEffect(trigger: errorShakeCount)
-            .onChange(of: store.errorMessage) { _, newValue in
-              if newValue != nil {
-                errorShakeCount += 1
-              }
-            }
+          ErrorStateBanner(message: error) {
+            store.errorMessage = nil
+          }
+          .padding(.horizontal, CDSpacing.lg)
+          .padding(.top, CDSpacing.sm)
         }
 
-        // 消息列表
         messageList
 
-        // 输入区域
         ChatComposer(
           prompt: $store.prompt,
           canSend: store.canSend,
@@ -50,13 +31,21 @@ struct ChatView: View {
         )
       }
       .background(Color.cdBackground)
-      .navigationTitle("CodePilot")
+      .navigationTitle("对话")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         toolbarContent
       }
+      .confirmationDialog("开始新的对话？", isPresented: $showsNewSessionConfirmation, titleVisibility: .visible) {
+        Button("新建对话", role: .destructive) {
+          store.newSession()
+        }
+        Button("取消", role: .cancel) {}
+      } message: {
+        Text("当前对话内容会从界面中清空，但不会删除后端历史记录。")
+      }
     }
-    .tint(Color.cdAmber)
+    .tint(.accentColor)
   }
 
   // MARK: - 工具栏
@@ -66,21 +55,22 @@ struct ChatView: View {
     #if os(iOS)
     ToolbarItem(placement: .topBarLeading) {
       Button {
-        store.newSession()
+        if store.messages.isEmpty && store.liveDelta.isEmpty && store.liveReasoningDelta.isEmpty {
+          store.newSession()
+        } else {
+          showsNewSessionConfirmation = true
+        }
       } label: {
-        Image(systemName: "plus.square")
-          .font(.system(size: 16))
+        Label("新建对话", systemImage: "square.and.pencil")
       }
-      .foregroundStyle(Color.cdAmber)
     }
     ToolbarItem(placement: .topBarTrailing) {
       Button {
         Task { await store.refreshAll() }
       } label: {
-        Image(systemName: "arrow.clockwise")
-          .font(.system(size: 14))
+        Label("刷新", systemImage: "arrow.clockwise")
       }
-      .foregroundStyle(Color.cdTextSecondary)
+      .disabled(store.isLoading)
     }
     #else
     ToolbarItem {
@@ -100,37 +90,6 @@ struct ChatView: View {
     #endif
   }
 
-  // MARK: - 错误横幅
-
-  private func errorBanner(_ error: String) -> some View {
-    HStack(spacing: CDSpacing.sm) {
-      Image(systemName: "exclamationmark.triangle.fill")
-        .font(.system(size: 11))
-      Text(error)
-        .font(.cdCaption)
-        .lineLimit(2)
-      Spacer()
-      Button {
-        store.errorMessage = nil
-      } label: {
-        Image(systemName: "xmark")
-          .font(.system(size: 10, weight: .bold))
-      }
-    }
-    .foregroundStyle(Color.cdError)
-    .padding(.horizontal, CDSpacing.lg)
-    .padding(.vertical, CDSpacing.sm)
-    .background(
-      Rectangle()
-        .fill(Color.cdError.opacity(0.08))
-    )
-    .overlay(alignment: .bottom) {
-      Rectangle()
-        .fill(Color.cdError.opacity(0.2))
-        .frame(height: 0.5)
-    }
-  }
-
   // MARK: - 消息列表
 
   private var messageList: some View {
@@ -142,25 +101,27 @@ struct ChatView: View {
             EmptyChatPlaceholder { promptText in
               store.prompt = promptText
             }
-            .padding(.top, 60)
+            .padding(.top, CDSpacing.xxl)
           }
 
           // 历史消息
           ForEach(store.messages) { message in
-            MessageBubble(message: message)
+            MessageBubble(message: message, showsReasoningContent: store.showsReasoningContent)
               .id(message.id)
               .transition(
-                .asymmetric(
-                  insertion: .move(edge: .bottom).combined(with: .opacity),
-                  removal: .opacity
-                )
+                store.isPerformingBulkLoad
+                  ? .identity
+                  : .asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                    removal: .opacity
+                  )
               )
           }
 
           // 实时推理输出
-          if !store.liveReasoningDelta.isEmpty {
+          if store.showsReasoningContent && !store.liveReasoningDelta.isEmpty {
             LiveBubble(
-              title: "Reasoning",
+              title: "推理",
               text: store.liveReasoningDelta,
               tint: .cdPurple,
               isActive: store.isRunning
@@ -171,7 +132,7 @@ struct ChatView: View {
           // 实时 AI 输出
           if !store.liveDelta.isEmpty {
             LiveBubble(
-              title: "Assistant",
+              title: "助手",
               text: store.liveDelta,
               tint: .cdCyan,
               isActive: store.isRunning
@@ -184,7 +145,7 @@ struct ChatView: View {
         }
         .padding(.horizontal, CDSpacing.lg)
         .padding(.top, CDSpacing.lg)
-        .animation(.spring(response: 0.35, dampingFraction: 0.85), value: store.messages.count)
+        .animation(store.isPerformingBulkLoad ? nil : .easeInOut(duration: 0.2), value: store.messages.count)
       }
       .background(Color.cdBackground)
       .onChange(of: store.messages.count) { _, _ in
@@ -196,6 +157,17 @@ struct ChatView: View {
       .onChange(of: store.liveReasoningDelta) { _, _ in
         scrollToBottom(proxy)
       }
+      .onChange(of: store.showsReasoningContent) { _, _ in
+        scrollToBottom(proxy)
+      }
+      .onChange(of: store.isPerformingBulkLoad) { _, newValue in
+        if !newValue {
+          // 批量加载完成，延迟一帧确保布局完成再滚动
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            scrollToBottom(proxy)
+          }
+        }
+      }
     }
   }
 
@@ -205,7 +177,7 @@ struct ChatView: View {
     withAnimation(.easeOut(duration: 0.18)) {
       if !store.liveDelta.isEmpty {
         proxy.scrollTo("live-delta", anchor: .bottom)
-      } else if !store.liveReasoningDelta.isEmpty {
+      } else if store.showsReasoningContent && !store.liveReasoningDelta.isEmpty {
         proxy.scrollTo("live-reasoning", anchor: .bottom)
       } else if let last = store.messages.last {
         proxy.scrollTo(last.id, anchor: .bottom)

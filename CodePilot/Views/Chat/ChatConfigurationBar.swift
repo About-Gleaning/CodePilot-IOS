@@ -1,14 +1,5 @@
 import SwiftUI
 
-// MARK: - 紧凑配置条
-
-/// 替换原来臃肿的配置 Picker 区域，显示为一条紧凑的配置摘要。
-/// 点击整条 → 弹出配置弹窗。
-///
-/// 布局：
-/// ```
-/// [● StatusBadge] | Provider / Model     [Agent: build] [Thinking]
-/// ```
 struct ChatConfigurationBar: View {
   @EnvironmentObject private var store: AppStore
 
@@ -22,63 +13,32 @@ struct ChatConfigurationBar: View {
     Button {
       showConfigSheet = true
     } label: {
-      HStack(spacing: CDSpacing.sm) {
-        // 左侧：状态徽章
-        StatusBadge(status: status)
+      HStack(spacing: CDSpacing.md) {
+        StatusDot(status: status)
 
-        // 分隔线
-        Rectangle()
-          .fill(Color.cdBorder)
-          .frame(width: 1, height: 18)
-
-        // 中部：Provider / Model
-        HStack(spacing: CDSpacing.xxs) {
-          Text(store.selectedProvider.isEmpty ? "—" : store.selectedProvider)
-            .font(.cdSubhead.weight(.medium))
+        VStack(alignment: .leading, spacing: 2) {
+          Text(configurationTitle)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.cdTextPrimary)
-          Text("/")
-            .foregroundStyle(Color.cdMuted)
-          Text(store.selectedModel.isEmpty ? "—" : store.selectedModel)
-            .font(.cdSubhead)
+            .lineLimit(1)
+            .truncationMode(.middle)
+
+          Text(configurationSubtitle)
+            .font(.caption)
             .foregroundStyle(Color.cdTextSecondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
         }
 
         Spacer()
 
-        // 右侧：Agent 标签 + Thinking 标签
-        AgentTag(name: store.selectedAgent.isEmpty ? "—" : store.selectedAgent)
-
-        if !store.selectedThinking.isEmpty {
-          HStack(spacing: CDSpacing.xxs) {
-            Image(systemName: "brain")
-              .font(.system(size: 8))
-            Text(store.selectedThinking)
-              .font(.cdCaption.weight(.medium))
-          }
-          .foregroundStyle(Color.cdPurple)
-          .padding(.horizontal, CDSpacing.sm)
-          .padding(.vertical, CDSpacing.xxs)
-          .background(
-            Capsule()
-              .fill(Color.cdPurple.opacity(0.12))
-          )
-          .overlay(
-            Capsule()
-              .stroke(Color.cdPurple.opacity(0.2), lineWidth: 0.5)
-          )
-        }
-
-        // 箭头（提示可点击）
-        Image(systemName: "chevron.down")
-          .font(.system(size: 9, weight: .bold))
-          .foregroundStyle(Color.cdMuted)
+        Image(systemName: "slider.horizontal.3")
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(Color.cdTextSecondary)
       }
       .padding(.horizontal, CDSpacing.lg)
-      .padding(.vertical, CDSpacing.sm)
-      .background(
-        Rectangle()
-          .fill(Color.cdElevated)
-      )
+      .padding(.vertical, CDSpacing.md)
+      .background(Color.cdElevated)
       .overlay(alignment: .top) {
         Rectangle()
           .fill(Color.cdBorder)
@@ -89,6 +49,23 @@ struct ChatConfigurationBar: View {
     .sheet(isPresented: $showConfigSheet) {
       ChatConfigurationSheet()
     }
+  }
+
+  private var configurationTitle: String {
+    let provider = store.selectedProvider.isEmpty ? "未选择 Provider" : store.selectedProvider
+    let model = store.selectedModel.isEmpty ? "未选择模型" : store.selectedModel
+    return "\(provider) · \(model)"
+  }
+
+  private var configurationSubtitle: String {
+    var parts = ["状态 \(status.displayText)"]
+    if !store.selectedAgent.isEmpty {
+      parts.append("Agent \(store.selectedAgent)")
+    }
+    if !store.selectedThinking.isEmpty {
+      parts.append("Thinking \(store.selectedThinking)")
+    }
+    return parts.joined(separator: " · ")
   }
 }
 

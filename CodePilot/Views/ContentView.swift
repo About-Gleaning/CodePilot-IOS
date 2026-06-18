@@ -5,21 +5,24 @@ import SwiftUI
 enum CDTab: Int, CaseIterable {
   case chat = 0
   case history
+  case tasks
   case settings
 
   var systemImage: String {
     switch self {
     case .chat: return "message"
     case .history: return "clock"
+    case .tasks: return "calendar.badge.clock"
     case .settings: return "gearshape"
     }
   }
 
   var label: String {
     switch self {
-    case .chat: return "Chat"
-    case .history: return "History"
-    case .settings: return "Settings"
+    case .chat: return "对话"
+    case .history: return "历史"
+    case .tasks: return "任务"
+    case .settings: return "设置"
     }
   }
 }
@@ -53,18 +56,24 @@ struct ContentView: View {
         }
         .tag(CDTab.history)
 
+      TasksView(onRunSessionSelected: {
+        selectedTab = .chat
+      })
+        .tabItem {
+          Label(CDTab.tasks.label, systemImage: CDTab.tasks.systemImage)
+        }
+        .tag(CDTab.tasks)
+
       SettingsView()
         .tabItem {
           Label(CDTab.settings.label, systemImage: CDTab.settings.systemImage)
         }
         .tag(CDTab.settings)
     }
-    .tint(Color.cdAmber)
+    .tint(.accentColor)
     .overlay(alignment: .top) {
       if store.isLoading {
-        ProgressView()
-          .padding(10)
-          .background(.thinMaterial, in: Capsule())
+        LoadingStateView(title: "正在同步")
           .padding(.top, 8)
       }
     }
