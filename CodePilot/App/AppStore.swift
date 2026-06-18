@@ -14,6 +14,9 @@ final class AppStore: ObservableObject {
   @Published var status: StatusResponse?
   @Published var messages: [MessageRecord] = []
   @Published var sessions: [SessionSummary] = []
+  @Published var schedules: [ScheduleTask] = []
+  @Published var activeScheduleRuns: [ScheduleRun] = []
+  @Published var recentScheduleRuns: [ScheduleRun] = []
   @Published var liveDelta = ""
   @Published var liveReasoningDelta = ""
   @Published var prompt = ""
@@ -21,9 +24,17 @@ final class AppStore: ObservableObject {
   @Published var selectedModel = ""
   @Published var selectedAgent = "build"
   @Published var selectedThinking = ""
+  @Published var showsReasoningContent: Bool {
+    didSet {
+      UserDefaults.standard.set(showsReasoningContent, forKey: "CodePilotShowsReasoningContent")
+    }
+  }
   @Published var isLoading = false
+  @Published var isScheduleLoading = false
   @Published var streamState = "未连接"
   @Published var errorMessage: String?
+  @Published var scheduleError: String?
+  @Published var isPerformingBulkLoad = false
 
   private var streamTask: Task<Void, Never>?
   private var isStreamOpen = false
@@ -39,6 +50,7 @@ final class AppStore: ObservableObject {
 
   init() {
     baseURLText = UserDefaults.standard.string(forKey: "CodePilotBaseURL") ?? "http://127.0.0.1:8000"
+    showsReasoningContent = UserDefaults.standard.object(forKey: "CodePilotShowsReasoningContent") as? Bool ?? true
   }
 
   var canSend: Bool {
@@ -66,6 +78,20 @@ final class AppStore: ObservableObject {
       .modelCapabilities?[selectedModel]?
       .thinking?
       .allowedValues ?? []
+  }
+
+  var tokenSummary: TokenSummary {
+    messages.reduce(TokenSummary(input: 0, output: 0, reasoning: 0, cacheRead: 0)) { summary, message in
+      guard message.info?.role == "assistant", let tokens = message.info?.tokens else {
+        return summary
+      }
+      return TokenSummary(
+        input: summary.input + (tokens.input ?? 0),
+        output: summary.output + (tokens.output ?? 0),
+        reasoning: summary.reasoning + (tokens.reasoning ?? 0),
+        cacheRead: summary.cacheRead + (tokens.cache?.read ?? 0)
+      )
+    }
   }
 
   func updateProvider(_ provider: String) {
@@ -111,12 +137,23 @@ final class AppStore: ObservableObject {
       sessions = nextSessions.sessions
       currentSessionId = nextStatus.sessionId
       applySelection(config: nextConfig, status: nextStatus)
+      isPerformingBulkLoad = true
       messages = nextStatus.sessionId == nil ? [] : nextReplay.messages
       liveDelta = ""
       liveReasoningDelta = ""
       errorMessage = nil
       streamState = "正在连接"
-      connectStream(afterSeq: 0, reason: reason)
+      // 仅在会话活跃运行中才建立 SSE 连接，避免历史事件回放
+      if nextStatus.status == "RUNNING" {
+        connectStream(afterSeq: 0, reason: reason)
+      } else {
+        streamState = nextStatus.sessionId == nil ? "等待发送" : "已就绪"
+      }
+      // 延迟重置标记，确保 SwiftUI 在无动画状态下完成首次布局
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: 100_000_000) // 0.1s
+        isPerformingBulkLoad = false
+      }
     } catch {
       errorMessage = readableConnectionError(error)
     }
@@ -181,6 +218,45 @@ final class AppStore: ObservableObject {
     }
   }
 
+  func refreshSchedules() async {
+    guard let client = makeClient() else {
+      scheduleError = "后端地址无效"
+      return
+    }
+    isScheduleLoading = true
+    defer { isScheduleLoading = false }
+    do {
+      async let schedulesResponse = client.schedules()
+      async let runsResponse = client.scheduleRuns()
+      let (nextSchedules, nextRuns) = try await (schedulesResponse, runsResponse)
+      schedules = nextSchedules.schedules
+      activeScheduleRuns = nextRuns.active
+      recentScheduleRuns = nextRuns.recent
+      scheduleError = nil
+    } catch {
+      scheduleError = readableConnectionError(error)
+    }
+  }
+
+  func toggleScheduleEnabled(_ task: ScheduleTask) async {
+    guard let client = makeClient() else {
+      scheduleError = "后端地址无效"
+      return
+    }
+    isScheduleLoading = true
+    defer { isScheduleLoading = false }
+    do {
+      let nextSchedules = try await client.updateScheduleEnabled(taskId: task.id, enabled: !task.enabled)
+      let nextRuns = try await client.scheduleRuns()
+      schedules = nextSchedules.schedules
+      activeScheduleRuns = nextRuns.active
+      recentScheduleRuns = nextRuns.recent
+      scheduleError = nil
+    } catch {
+      scheduleError = readableConnectionError(error)
+    }
+  }
+
   func newSession() {
     currentSessionId = nil
     isAwaitingSentSession = false
@@ -215,6 +291,7 @@ final class AppStore: ObservableObject {
       currentSessionId = nextStatus.sessionId
       isAwaitingSentSession = false
       isStreamOpen = false
+      isPerformingBulkLoad = true
       messages = replay.messages
       liveDelta = ""
       liveReasoningDelta = ""
@@ -224,8 +301,18 @@ final class AppStore: ObservableObject {
       lastSeq = maxSeq
       applySelection(config: config, status: nextStatus)
       streamState = "正在连接"
-      connectStream(afterSeq: maxSeq, reason: "loadSession")
+      // 仅在会话活跃运行中才建立 SSE 连接，避免历史事件回放
+      if nextStatus.status == "RUNNING" {
+        connectStream(afterSeq: maxSeq, reason: "loadSession")
+      } else {
+        streamState = "已就绪"
+      }
       await refreshStatusAndSessions()
+      // 延迟重置标记，确保 SwiftUI 在无动画状态下完成首次布局
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: 100_000_000) // 0.1s
+        isPerformingBulkLoad = false
+      }
     } catch {
       errorMessage = readableConnectionError(error)
     }

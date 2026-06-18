@@ -68,72 +68,47 @@ extension Color {
 // MARK: - CodePilot 设计色彩系统
 
 extension Color {
-  // ============================================================
-  // 基础背景色阶 — 从最深到最亮，构建视觉层级
-  // ============================================================
+  #if os(iOS)
+  static let cdBackground = Color(uiColor: .systemGroupedBackground)
+  static let cdElevated = Color(uiColor: .secondarySystemGroupedBackground)
+  static let cdSurface = Color(uiColor: .secondarySystemGroupedBackground)
+  static let cdSurfaceHigh = Color(uiColor: .tertiarySystemGroupedBackground)
+  static let cdHighest = Color(uiColor: .tertiarySystemFill)
+  static let cdMuted = Color(uiColor: .tertiaryLabel)
+  static let cdBorder = Color(uiColor: .separator)
+  static let cdTextPrimary = Color(uiColor: .label)
+  static let cdTextSecondary = Color(uiColor: .secondaryLabel)
+  #elseif os(macOS)
+  static let cdBackground = Color(nsColor: .windowBackgroundColor)
+  static let cdElevated = Color(nsColor: .controlBackgroundColor)
+  static let cdSurface = Color(nsColor: .controlBackgroundColor)
+  static let cdSurfaceHigh = Color(nsColor: .textBackgroundColor)
+  static let cdHighest = Color(nsColor: .separatorColor).opacity(0.2)
+  static let cdMuted = Color(nsColor: .tertiaryLabelColor)
+  static let cdBorder = Color(nsColor: .separatorColor)
+  static let cdTextPrimary = Color(nsColor: .labelColor)
+  static let cdTextSecondary = Color(nsColor: .secondaryLabelColor)
+  #else
+  static let cdBackground = Color(light: "#F2F2F7", dark: "#000000")
+  static let cdElevated = Color(light: "#FFFFFF", dark: "#1C1C1E")
+  static let cdSurface = Color(light: "#FFFFFF", dark: "#1C1C1E")
+  static let cdSurfaceHigh = Color(light: "#F9F9FB", dark: "#2C2C2E")
+  static let cdHighest = Color(light: "#E5E5EA", dark: "#3A3A3C")
+  static let cdMuted = Color(light: "#8E8E93", dark: "#8E8E93")
+  static let cdBorder = Color(light: "#D1D1D6", dark: "#38383A")
+  static let cdTextPrimary = Color(light: "#000000", dark: "#FFFFFF")
+  static let cdTextSecondary = Color(light: "#3C3C43", dark: "#EBEBF5").opacity(0.6)
+  #endif
 
-  /// 最底层背景（TabBar 区域等）— 深色: #0D0D0F, 浅色: #FAFAF8
-  static let cdBackground = Color(light: "#FAFAF8", dark: "#0D0D0F")
-
-  /// 主页面背景 — 深色: #161618, 浅色: #F5F5F0
-  static let cdElevated = Color(light: "#F5F5F0", dark: "#161618")
-
-  /// 卡片/气泡表面 — 深色: #1C1C1E, 浅色: #EFEFEA
-  static let cdSurface = Color(light: "#EFEFEA", dark: "#1C1C1E")
-
-  /// 浮起的卡片、消息气泡 — 深色: #252528, 浅色: #E8E8E2
-  static let cdSurfaceHigh = Color(light: "#E8E8E2", dark: "#252528")
-
-  /// 悬浮/按压状态最高层级 — 深色: #2C2C30, 浅色: #DDDDD8
-  static let cdHighest = Color(light: "#DDDDD8", dark: "#2C2C30")
-
-  // ============================================================
-  // 角色语义色 — 暖色系 = 用户/输入，冷色系 = AI/输出，紫色 = 思考
-  // ============================================================
-
-  /// 用户/人类交互 — 温暖的琥珀色：深色: #FFB347, 浅色: #D48920
-  static let cdAmber = Color(light: "#D48920", dark: "#FFB347")
-
-  /// AI 助手输出 — 清新的青色：深色: #00D4AA, 浅色: #009E7D
-  static let cdCyan = Color(light: "#009E7D", dark: "#00D4AA")
-
-  /// 推理/思考过程 — 深紫罗兰：深色: #A78BFA, 浅色: #7C5CBF
-  static let cdPurple = Color(light: "#7C5CBF", dark: "#A78BFA")
-
-  /// 错误 / 危险操作 — 玫瑰红：深色: #FB7185, 浅色: #D6455A
-  static let cdRose = Color(light: "#D6455A", dark: "#FB7185")
-
-  // ============================================================
-  // 功能语义色 — 状态反馈
-  // ============================================================
-
-  /// 成功 / 已完成 — 翠绿：深色: #34D399, 浅色: #059669
-  static let cdSuccess = Color(light: "#059669", dark: "#34D399")
-
-  /// 警告 / 运行中 — 金黄：深色: #FBBF24, 浅色: #D97706
-  static let cdWarning = Color(light: "#D97706", dark: "#FBBF24")
-
-  /// 失败 / 错误 — 红色：深色: #F87171, 浅色: #DC2626
-  static let cdError = Color(light: "#DC2626", dark: "#F87171")
-
-  /// 信息 / 中性 — 蓝色：深色: #60A5FA, 浅色: #2563EB
-  static let cdInfo = Color(light: "#2563EB", dark: "#60A5FA")
-
-  // ============================================================
-  // 文本与边框 — 灰度层次
-  // ============================================================
-
-  /// 次要标签 / 占位符 — 深色: #71717A, 浅色: #A1A1AA
-  static let cdMuted = Color(light: "#A1A1AA", dark: "#71717A")
-
-  /// 分隔线 / 边框 — 深色: #27272A, 浅色: #D4D4D8
-  static let cdBorder = Color(light: "#D4D4D8", dark: "#27272A")
-
-  /// 主文本色 — 深色: #F5F5F0, 浅色: #1A1A1A
-  static let cdTextPrimary = Color(light: "#1A1A1A", dark: "#F5F5F0")
-
-  /// 次文本色 — 深色: #A0A0A8, 浅色: #6B6B76
-  static let cdTextSecondary = Color(light: "#6B6B76", dark: "#A0A0A8")
+  /// 品牌强调色只用于主操作，避免大面积破坏系统一致性。
+  static let cdAmber = Color.accentColor
+  static let cdCyan = Color.accentColor
+  static let cdPurple = Color.purple
+  static let cdRose = Color.red
+  static let cdSuccess = Color.green
+  static let cdWarning = Color.orange
+  static let cdError = Color.red
+  static let cdInfo = Color.blue
 }
 
 // MARK: - 预览辅助

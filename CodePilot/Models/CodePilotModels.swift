@@ -145,6 +145,7 @@ struct MessageInfo: Decodable, Equatable {
   let agent: String?
   let agentKind: String?
   let contextId: String?
+  let tokens: TokenUsage?
 
   enum CodingKeys: String, CodingKey {
     case id
@@ -153,6 +154,35 @@ struct MessageInfo: Decodable, Equatable {
     case agent
     case agentKind = "agent_kind"
     case contextId = "context_id"
+    case tokens
+  }
+}
+
+struct TokenUsage: Decodable, Equatable {
+  let input: Int?
+  let output: Int?
+  let reasoning: Int?
+  let cache: TokenCacheUsage?
+}
+
+struct TokenCacheUsage: Decodable, Equatable {
+  let read: Int?
+  let write: Int?
+}
+
+struct TokenSummary: Equatable {
+  let input: Int
+  let output: Int
+  let reasoning: Int
+  let cacheRead: Int
+
+  var total: Int {
+    input + output + reasoning
+  }
+
+  var cacheHitRate: Double {
+    guard input > 0 else { return 0 }
+    return min(Double(cacheRead) / Double(input), 1)
   }
 }
 
@@ -230,6 +260,95 @@ struct GatewayInput: Encodable {
     case model
     case metadata
   }
+}
+
+struct SchedulesResponse: Decodable {
+  let schedules: [ScheduleTask]
+}
+
+struct ScheduleRunsResponse: Decodable {
+  let active: [ScheduleRun]
+  let recent: [ScheduleRun]
+}
+
+struct ScheduleTask: Decodable, Identifiable, Equatable {
+  let id: String
+  let name: String
+  let prompt: String
+  let agentName: String
+  let provider: String
+  let model: String
+  let trigger: ScheduleTrigger
+  let workingDir: String
+  let enabled: Bool
+  let nextRunAt: String?
+  let lastRunAt: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case name
+    case prompt
+    case agentName = "agent_name"
+    case provider
+    case model
+    case trigger
+    case workingDir = "working_dir"
+    case enabled
+    case nextRunAt = "next_run_at"
+    case lastRunAt = "last_run_at"
+  }
+}
+
+struct ScheduleTrigger: Decodable, Equatable {
+  let kind: String
+  let runAt: String?
+  let intervalSeconds: Int?
+  let timeOfDay: String?
+  let dayOfWeek: Int?
+  let timezone: String?
+
+  enum CodingKeys: String, CodingKey {
+    case kind
+    case runAt = "run_at"
+    case intervalSeconds = "interval_seconds"
+    case timeOfDay = "time_of_day"
+    case dayOfWeek = "day_of_week"
+    case timezone
+  }
+}
+
+struct ScheduleRun: Decodable, Identifiable, Equatable {
+  let id: String
+  let taskId: String
+  let taskName: String
+  let sessionId: String?
+  let status: String
+  let scheduledAt: String
+  let startedAt: String?
+  let finishedAt: String?
+  let pid: Int?
+  let workingDir: String
+  let error: String?
+  let summary: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id
+    case taskId = "task_id"
+    case taskName = "task_name"
+    case sessionId = "session_id"
+    case status
+    case scheduledAt = "scheduled_at"
+    case startedAt = "started_at"
+    case finishedAt = "finished_at"
+    case pid
+    case workingDir = "working_dir"
+    case error
+    case summary
+  }
+}
+
+struct ScheduleEnabledPatch: Encodable {
+  let enabled: Bool
 }
 
 enum JSONValue: Codable, Equatable, Hashable {

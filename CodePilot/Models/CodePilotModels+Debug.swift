@@ -71,7 +71,8 @@ extension MessageRecord {
       role: role,
       agent: nil,
       agentKind: nil,
-      contextId: nil
+      contextId: nil,
+      tokens: nil
     )
     self.parts = parts
   }

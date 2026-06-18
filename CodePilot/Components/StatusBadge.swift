@@ -35,12 +35,12 @@ enum CDConnectionStatus: Equatable {
 
   var displayText: String {
     switch self {
-    case .connected: return "CONNECTED"
-    case .running: return "RUNNING"
-    case .completed: return "COMPLETED"
-    case .failed: return "FAILED"
-    case .waitingHuman: return "WAITING"
-    case .disconnected: return "OFFLINE"
+    case .connected: return "已就绪"
+    case .running: return "运行中"
+    case .completed: return "已完成"
+    case .failed: return "失败"
+    case .waitingHuman: return "等待输入"
+    case .disconnected: return "未连接"
     }
   }
 

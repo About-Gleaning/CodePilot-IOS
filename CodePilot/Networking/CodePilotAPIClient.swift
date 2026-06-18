@@ -20,6 +20,14 @@ struct CodePilotAPIClient {
     try await get("/api/sessions")
   }
 
+  func schedules() async throws -> SchedulesResponse {
+    try await get("/api/schedules")
+  }
+
+  func scheduleRuns() async throws -> ScheduleRunsResponse {
+    try await get("/api/schedule-runs")
+  }
+
   func loadSession(_ sessionId: String) async throws -> LoadSessionResponse {
     try await post("/api/session/load", body: ["session_id": JSONValue.string(sessionId)])
   }
@@ -41,6 +49,11 @@ struct CodePilotAPIClient {
     let _: SessionInputResponse = try await send(input)
   }
 
+  func updateScheduleEnabled(taskId: String, enabled: Bool) async throws -> SchedulesResponse {
+    let _: EmptyResponse = try await patch("/api/schedules/\(taskId)", body: ScheduleEnabledPatch(enabled: enabled))
+    return try await schedules()
+  }
+
   private func get<T: Decodable>(_ path: String) async throws -> T {
     let request = URLRequest(url: url(path))
     return try await perform(request)
@@ -49,6 +62,14 @@ struct CodePilotAPIClient {
   private func post<T: Decodable, Body: Encodable>(_ path: String, body: Body) async throws -> T {
     var request = URLRequest(url: url(path))
     request.httpMethod = "POST"
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.httpBody = try JSONEncoder().encode(body)
+    return try await perform(request)
+  }
+
+  private func patch<T: Decodable, Body: Encodable>(_ path: String, body: Body) async throws -> T {
+    var request = URLRequest(url: url(path))
+    request.httpMethod = "PATCH"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONEncoder().encode(body)
     return try await perform(request)

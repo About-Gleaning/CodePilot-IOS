@@ -1,13 +1,5 @@
 import SwiftUI
 
-// MARK: - 工具调用卡片
-
-/// 独立的工具调用展示组件，紧凑标题行 + 可展开的输入/输出/错误详情。
-///
-/// 使用示例：
-/// ```swift
-/// ToolCallView(part: toolPart)
-/// ```
 struct ToolCallView: View {
   let part: MessagePart
 
@@ -44,18 +36,17 @@ struct ToolCallView: View {
 
     var label: String {
       switch self {
-      case .running: return "running"
-      case .completed: return "done"
-      case .failed: return "failed"
+      case .running: return "运行中"
+      case .completed: return "完成"
+      case .failed: return "失败"
       }
     }
   }
 
   var body: some View {
     VStack(spacing: 0) {
-      // 紧凑标题行
       Button {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+        withAnimation(.easeInOut(duration: 0.2)) {
           isExpanded.toggle()
         }
       } label: {
@@ -65,17 +56,16 @@ struct ToolCallView: View {
             .foregroundStyle(toolStatus.color)
 
           Text(part.tool ?? "tool")
-            .font(.cdSubhead.weight(.medium))
+            .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.cdTextPrimary)
 
           Spacer()
 
-          // 状态徽章
           HStack(spacing: 3) {
             Image(systemName: toolStatus.icon)
               .font(.system(size: 9))
             Text(toolStatus.label)
-              .font(.cdCaption)
+              .font(.caption)
           }
           .foregroundStyle(toolStatus.color)
           .padding(.horizontal, CDSpacing.sm)
@@ -95,7 +85,6 @@ struct ToolCallView: View {
       }
       .buttonStyle(.plain)
 
-      // 展开详情
       if isExpanded {
         Divider()
           .background(Color.cdBorder)
@@ -116,7 +105,7 @@ struct ToolCallView: View {
     }
     .background(
       RoundedRectangle(cornerRadius: CDRadius.standard)
-        .fill(Color.cdHighest.opacity(0.4))
+        .fill(Color.cdSurfaceHigh)
     )
     .overlay(
       RoundedRectangle(cornerRadius: CDRadius.standard)
@@ -128,7 +117,7 @@ struct ToolCallView: View {
   private func detailSection(_ label: String, text: String, accent: Color) -> some View {
     VStack(alignment: .leading, spacing: CDSpacing.xs) {
       Text(label)
-        .font(.cdCaption.weight(.semibold))
+        .font(.caption.weight(.semibold))
         .foregroundStyle(accent)
       Text(text)
         .font(.cdCode)
@@ -138,7 +127,7 @@ struct ToolCallView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
           RoundedRectangle(cornerRadius: CDRadius.minimal)
-            .fill(Color.black.opacity(0.15))
+            .fill(Color.cdHighest.opacity(0.5))
         )
     }
   }

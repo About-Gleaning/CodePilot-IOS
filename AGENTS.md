@@ -34,6 +34,8 @@ xcodebuild -project CodePilot.xcodeproj -scheme CodePilot -destination 'platform
 
 For manual smoke testing, start the backend described in `README.md`, launch the app, verify `/api/config` loads, send a prompt, and confirm SSE output streams into Chat.
 
+When implementing requested features, do not proactively build, package, or launch the project after code changes. Report the completed changes and leave build, packaging, and real-device validation to the user.
+
 ## Coding Style & Naming Conventions
 
 Use Swift 5 conventions with 2-space indentation, as in the existing files. Prefer small SwiftUI views and keep state mutation inside `AppStore` or focused model types. Name types in `UpperCamelCase`, functions and properties in `lowerCamelCase`, and API DTOs with clear response/input suffixes such as `ConfigResponse` or `GatewayInput`. Avoid broad abstractions unless multiple call sites already need them.

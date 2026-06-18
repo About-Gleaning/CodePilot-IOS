@@ -1,22 +1,5 @@
 import SwiftUI
 
-// MARK: - 实时流式气泡
-
-/// 活跃的 SSE 流式输出气泡，支持：
-/// - 打字机动画（`AnimatedText`）
-/// - 青色 AI 输出 / 紫色推理过程的颜色区分
-/// - 推理气泡默认可折叠
-/// - 加载旋转指示器
-///
-/// 使用示例：
-/// ```swift
-/// LiveBubble(
-///   title: "Assistant",
-///   text: store.liveDelta,
-///   tint: .cdCyan,
-///   isActive: store.isRunning
-/// )
-/// ```
 struct LiveBubble: View {
   let title: String
   let text: String
@@ -26,28 +9,24 @@ struct LiveBubble: View {
   @State private var isReasoningExpanded: Bool = true
 
   var isReasoning: Bool {
-    title == "Reasoning"
+    title == "Reasoning" || title == "推理"
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: CDSpacing.sm) {
-      // 标题行
       if isReasoning {
-        // 推理气泡 — 可折叠
         reasoningHeader
       } else {
-        // AI 输出气泡 — 标准标题行
         standardHeader
       }
 
-      // 内容区域
       if !isReasoning || isReasoningExpanded {
         AnimatedText(
           text: text,
           isActive: isActive,
           cursorColor: tint
         )
-        .font(.cdBody)
+        .font(.body)
         .foregroundStyle(Color.cdTextPrimary)
         .textSelection(.enabled)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -56,20 +35,13 @@ struct LiveBubble: View {
     .padding(CDSpacing.md)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: CDRadius.standard)
-        .fill(tint.opacity(0.06))
+      RoundedRectangle(cornerRadius: CDRadius.medium)
+        .fill(Color.cdSurface)
     )
     .overlay(
-      RoundedRectangle(cornerRadius: CDRadius.standard)
-        .stroke(tint.opacity(0.2), lineWidth: 0.5)
+      RoundedRectangle(cornerRadius: CDRadius.medium)
+        .stroke(tint.opacity(0.18), lineWidth: 1)
     )
-    .overlay(alignment: .leading) {
-      RoundedRectangle(cornerRadius: 2)
-        .fill(tint)
-        .frame(width: 3)
-        .padding(.vertical, CDRadius.standard)
-        .padding(.leading, 1)
-    }
   }
 
   // MARK: - AI 输出标题行
@@ -87,7 +59,7 @@ struct LiveBubble: View {
       }
 
       Text(title)
-        .font(.cdCaption.weight(.semibold))
+        .font(.caption.weight(.semibold))
         .foregroundStyle(tint)
     }
   }
@@ -106,7 +78,7 @@ struct LiveBubble: View {
           .foregroundStyle(tint)
 
         Text(title)
-          .font(.cdCaption.weight(.semibold))
+          .font(.caption.weight(.semibold))
           .foregroundStyle(tint)
 
         if isActive {

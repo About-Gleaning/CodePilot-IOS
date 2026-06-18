@@ -1,22 +1,5 @@
 import SwiftUI
 
-// MARK: - 输入区域
-
-/// 聊天页面底部的消息输入区域：
-/// - 自适应高度的多行 TextEditor（48pt ~ 150pt）
-/// - 圆形琥珀色发送按钮（带缩放弹性动画）
-/// - 底部显示当前工作区路径
-///
-/// 使用示例：
-/// ```swift
-/// ChatComposer(
-///   prompt: $store.prompt,
-///   canSend: store.canSend,
-///   isRunning: store.isRunning,
-///   workspacePath: store.config?.workspacePath,
-///   onSend: { await store.sendPrompt() }
-/// )
-/// ```
 struct ChatComposer: View {
   @Binding var prompt: String
   let canSend: Bool
@@ -24,95 +7,181 @@ struct ChatComposer: View {
   var workspacePath: String?
   var onSend: () -> Void
 
+  @StateObject private var speechInput = SpeechInputManager()
   @FocusState private var isFocused: Bool
-  @State private var sendButtonScale: CGFloat = 1.0
+  @State private var isPressingVoiceButton = false
 
   var body: some View {
-    VStack(spacing: CDSpacing.sm) {
-      // 主输入行
-      HStack(alignment: .bottom, spacing: CDSpacing.sm) {
-        // 自适应文本编辑器
-        ZStack(alignment: .topLeading) {
-          TextEditor(text: $prompt)
-            .focused($isFocused)
-            .font(.cdBody)
-            .foregroundStyle(Color.cdTextPrimary)
-            .frame(minHeight: 48, maxHeight: 150)
-            .scrollContentBackground(.hidden)
-            .padding(CDSpacing.sm)
+    VStack(spacing: CDSpacing.xs) {
+      inputPanel
 
-          // 占位符文字
-          if prompt.isEmpty {
-            Text("输入任务描述...")
-              .font(.cdBody)
-              .foregroundStyle(Color.cdMuted)
-              .padding(.horizontal, CDSpacing.md)
-              .padding(.vertical, CDSpacing.md)
-              .allowsHitTesting(false)
-          }
-        }
-        .background(
-          RoundedRectangle(cornerRadius: CDRadius.standard)
-            .fill(Color.cdSurfaceHigh)
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: CDRadius.standard)
-            .stroke(
-              isFocused ? Color.cdAmber.opacity(0.5) : Color.cdBorder,
-              lineWidth: isFocused ? 1 : 0.5
-            )
-        )
-        .animation(.easeInOut(duration: 0.2), value: isFocused)
-
-        // 发送按钮
-        Button {
-          withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-            sendButtonScale = 0.85
-          }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-              sendButtonScale = 1.0
-            }
-          }
-          isFocused = false
-          onSend()
-        } label: {
-          Image(systemName: "paperplane.fill")
-            .font(.system(size: 14, weight: .semibold))
-            .foregroundStyle(.black)
-            .frame(width: 36, height: 36)
-            .background(
-              Circle()
-                .fill(canSend ? Color.cdAmber : Color.cdMuted.opacity(0.3))
-            )
-        }
-        .disabled(!canSend || isRunning)
-        .scaleEffect(sendButtonScale)
-      }
-
-      // 底部信息行
-      if let path = workspacePath {
+      if speechInput.isRecording || !speechInput.liveTranscript.isEmpty {
         HStack(spacing: CDSpacing.xs) {
-          Image(systemName: "folder")
-            .font(.system(size: 9))
-          Text(path)
-            .font(.cdCodeSmall)
+          Image(systemName: speechInput.isRecording ? "waveform" : "text.quote")
+            .font(.system(size: 10, weight: .semibold))
+          Text(speechInput.isRecording ? "正在听写：\(speechInput.liveTranscript)" : "已识别：\(speechInput.liveTranscript)")
+            .font(.cdCaption)
+            .lineLimit(1)
         }
-        .foregroundStyle(Color.cdMuted)
-        .lineLimit(1)
+        .foregroundStyle(speechInput.isRecording ? Color.accentColor : Color.cdMuted)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
+
+      if let error = speechInput.errorMessage {
+        Label(error, systemImage: "exclamationmark.triangle.fill")
+          .font(.caption)
+          .foregroundStyle(Color.cdError)
+          .lineLimit(2)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+
     }
-    .padding(CDSpacing.md)
+    .padding(.horizontal, CDSpacing.md)
+    .padding(.top, CDSpacing.sm)
+    .padding(.bottom, CDSpacing.md)
     .background(
       Rectangle()
-        .fill(Color.cdElevated)
+        .fill(Color.cdBackground)
         .overlay(alignment: .top) {
           Rectangle()
-            .fill(Color.cdBorder)
+            .fill(Color.cdBorder.opacity(0.7))
             .frame(height: 0.5)
         }
     )
+  }
+
+  private var inputPanel: some View {
+    VStack(spacing: CDSpacing.sm) {
+      editor
+
+      HStack(spacing: CDSpacing.sm) {
+        workspaceLabel
+        Spacer(minLength: CDSpacing.sm)
+        voiceButton
+        sendButton
+      }
+    }
+    .padding(CDSpacing.sm)
+    .background(
+      RoundedRectangle(cornerRadius: CDRadius.large)
+        .fill(Color.cdElevated)
+    )
+    .overlay(
+      RoundedRectangle(cornerRadius: CDRadius.large)
+        .stroke(panelBorderColor, lineWidth: isFocused || speechInput.isRecording ? 1 : 0.5)
+    )
+    .cdShadow(isFocused ? CDShadow.md : CDShadow.sm)
+    .animation(.easeInOut(duration: 0.18), value: isFocused || speechInput.isRecording)
+  }
+
+  private var editor: some View {
+    ZStack(alignment: .topLeading) {
+      TextEditor(text: $prompt)
+        .focused($isFocused)
+        .font(.cdBody)
+        .foregroundStyle(Color.cdTextPrimary)
+        .frame(height: 74)
+        .scrollContentBackground(.hidden)
+        .padding(.horizontal, CDSpacing.xs)
+        .padding(.vertical, CDSpacing.xxs)
+
+      if prompt.isEmpty {
+        Text("输入任务，或按住麦克风说给 CodePilot")
+          .font(.cdBody)
+          .foregroundStyle(Color.cdMuted)
+          .padding(.horizontal, CDSpacing.sm)
+          .padding(.top, 10)
+          .allowsHitTesting(false)
+      }
+    }
+    .background(Color.cdSurfaceHigh, in: RoundedRectangle(cornerRadius: CDRadius.medium))
+  }
+
+  @ViewBuilder
+  private var workspaceLabel: some View {
+    if let path = workspacePath {
+      Label(path, systemImage: "folder")
+        .font(.cdCaption)
+        .foregroundStyle(Color.cdMuted)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  private var sendButton: some View {
+    Button {
+      isFocused = false
+      onSend()
+    } label: {
+      Label("发送任务", systemImage: "paperplane.fill")
+        .labelStyle(.iconOnly)
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(canSend && !isRunning ? .white : Color.cdTextSecondary)
+        .frame(width: 38, height: 34)
+        .background(
+          Capsule()
+            .fill(canSend && !isRunning ? Color.accentColor : Color.cdHighest)
+        )
+    }
+    .disabled(!canSend || isRunning)
+    .accessibilityLabel(isRunning ? "任务运行中" : "发送任务")
+  }
+
+  private var voiceButton: some View {
+    Image(systemName: speechInput.isRecording ? "mic.fill" : "mic")
+      .font(.system(size: 14, weight: .semibold))
+      .foregroundStyle(speechInput.isRecording ? .white : Color.cdTextSecondary)
+      .frame(width: 34, height: 34)
+      .background(
+        Circle()
+          .fill(speechInput.isRecording ? Color.accentColor : Color.cdSurfaceHigh)
+      )
+      .overlay(
+        Circle().stroke(speechInput.isRecording ? Color.accentColor.opacity(0.4) : Color.cdBorder, lineWidth: 0.5)
+      )
+      .opacity(isRunning ? 0.45 : 1.0)
+      .contentShape(Circle())
+      .accessibilityLabel("按住语音输入")
+      .gesture(
+        DragGesture(minimumDistance: 0)
+          .onChanged { _ in
+            guard !isRunning, !isPressingVoiceButton else {
+              return
+            }
+            isPressingVoiceButton = true
+            isFocused = false
+            Task {
+              await speechInput.startRecording()
+            }
+          }
+          .onEnded { _ in
+            guard isPressingVoiceButton else {
+              return
+            }
+            isPressingVoiceButton = false
+            appendTranscript(speechInput.stopRecording())
+          }
+      )
+      .animation(.spring(response: 0.22, dampingFraction: 0.7), value: speechInput.isRecording)
+  }
+
+  private var panelBorderColor: Color {
+    if speechInput.isRecording {
+      return Color.accentColor.opacity(0.75)
+    }
+    if isFocused {
+      return Color.accentColor.opacity(0.5)
+    }
+    return Color.cdBorder
+  }
+
+  private func appendTranscript(_ transcript: String) {
+    guard !transcript.isEmpty else {
+      return
+    }
+    let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    prompt = trimmedPrompt.isEmpty ? transcript : "\(trimmedPrompt) \(transcript)"
   }
 }
 
